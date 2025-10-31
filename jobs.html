@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 職業形象合成器</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+        }
+        .container-card {
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            max-width: 900px;
+        }
+        .input-group label {
+            font-weight: 600;
+            color: #333;
+        }
+        /* Custom file input styling */
+        .custom-file-upload {
+            border: 2px dashed #a0aec0;
+            background-color: #fff;
+            color: #4a5568;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .custom-file-upload:hover {
+            border-color: #3182ce;
+            background-color: #e2f0ff;
+        }
+        .loading-spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex items-start justify-center">
+
+    <div class="container-card bg-white rounded-xl p-6 md:p-10 w-full mt-8">
+        <h1 class="text-3xl md:text-4xl font-bold text-center text-gray-800 mb-6 border-b pb-4">
+            AI 職業形象合成器
+        </h1>
+        <p class="text-center text-gray-600 mb-8">
+            上傳您的照片，輸入夢想職業，讓 AI 幫您生成合成後的專業形象照！
+        </p>
+
+        <div id="input-section" class="space-y-6">
+            <!-- 步驟 1: 照片上傳 -->
+            <div class="input-group">
+                <label for="photo-upload" class="block text-lg mb-2">
+                    步驟 1: 上傳您的正面照片 (臉部需清晰)
+                </label>
+                <label for="photo-upload" id="upload-label" class="custom-file-upload flex flex-col items-center justify-center p-6 rounded-lg text-center">
+                    <svg class="w-8 h-8 mb-2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <span id="file-name">點擊此處選擇照片 (JPG/PNG)</span>
+                    <input type="file" id="photo-upload" accept="image/png, image/jpeg" class="hidden" onchange="handleFileUpload(event)">
+                </label>
+                <div id="preview-container" class="mt-4 flex justify-center hidden">
+                    <img id="image-preview" class="max-h-48 rounded-lg shadow-md" alt="照片預覽">
+                </div>
+            </div>
+
+            <!-- 步驟 2: 職業輸入 -->
+            <div class="input-group">
+                <label for="career-input" class="block text-lg mb-2">
+                    步驟 2: 輸入您想要的職業和風格
+                </label>
+                <input type="text" id="career-input" placeholder="例如：穿著白色醫師袍，站在手術室裡的自信外科醫生"
+                       class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 text-base">
+            </div>
+
+            <!-- 步驟 3: 生成按鈕 -->
+            <button id="generate-button" onclick="generateImage()"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200 shadow-md disabled:bg-gray-400"
+                    disabled>
+                生成職業形象照片
+            </button>
+        </div>
+
+        <!-- 輸出/狀態區 -->
+        <div id="status-area" class="mt-8 text-center hidden">
+            <div id="loading-indicator" class="flex justify-center items-center space-x-3">
+                <div class="loading-spinner"></div>
+                <p class="text-lg font-medium text-blue-600">AI 正在努力合成中，請稍候...</p>
+            </div>
+            <p id="error-message" class="text-red-500 font-medium mt-4 hidden"></p>
+        </div>
+
+        <!-- 結果顯示區 -->
+        <div id="result-area" class="mt-8 pt-6 border-t border-gray-200 hidden">
+            <h2 class="text-2xl font-bold text-center text-gray-800 mb-4">
+                合成結果
+            </h2>
+            <div id="image-result-container" class="flex justify-center">
+                <img id="generated-image" class="max-w-full h-auto rounded-xl shadow-lg border-4 border-gray-100" alt="生成的職業形象照片">
+            </div>
+            <button onclick="copyToClipboard(document.getElementById('generated-image').src)"
+                    id="copy-button"
+                    class="mt-4 mx-auto block bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg transition duration-200">
+                複製圖片連結
+            </button>
+        </div>
+
+        <!-- 提示框 Modal (替代 alert) -->
+        <div id="message-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-xl p-6 shadow-2xl max-w-sm w-full">
+                <h3 id="modal-title" class="text-xl font-bold mb-3 text-gray-800">提示</h3>
+                <p id="modal-content" class="text-gray-600 mb-4"></p>
+                <button onclick="document.getElementById('message-modal').classList.add('hidden'); document.getElementById('message-modal').classList.remove('flex');"
+                        class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 rounded-lg">
+                    確定
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // Firebase Setup (Required for all canvas apps, even if only Firestore is used)
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        // The image generation model API does not require Firebase authentication,
+        // but the setup variables must be defined.
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+
+        // Helper function to display a custom modal message
+        function showMessage(title, content) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-content').textContent = content;
+            document.getElementById('message-modal').classList.remove('hidden');
+            document.getElementById('message-modal').classList.add('flex');
+        }
+
+        let uploadedBase64Image = null;
+        let mimeType = null;
+
+        // --- UI & Input Handling ---
+
+        window.handleFileUpload = function(event) {
+            const file = event.target.files[0];
+            const button = document.getElementById('generate-button');
+            const fileNameSpan = document.getElementById('file-name');
+            const previewContainer = document.getElementById('preview-container');
+            const imagePreview = document.getElementById('image-preview');
+
+            if (!file) {
+                uploadedBase64Image = null;
+                button.disabled = true;
+                fileNameSpan.textContent = '點擊此處選擇照片 (JPG/PNG)';
+                previewContainer.classList.add('hidden');
+                return;
+            }
+
+            if (file.size > 2 * 1024 * 1024) { // Limit file size to 2MB
+                showMessage('錯誤', '檔案大小不能超過 2MB。');
+                event.target.value = ''; // Reset file input
+                uploadedBase64Image = null;
+                button.disabled = true;
+                fileNameSpan.textContent = '點擊此處選擇照片 (JPG/PNG)';
+                previewContainer.classList.add('hidden');
+                return;
+            }
+
+            mimeType = file.type;
+            fileNameSpan.textContent = `已選取檔案: ${file.name}`;
+            button.disabled = false; // Enable button once file is selected
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                // Store the base64 data URL
+                uploadedBase64Image = e.target.result.split(',')[1];
+                imagePreview.src = e.target.result;
+                previewContainer.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        document.getElementById('career-input').addEventListener('input', () => {
+            const button = document.getElementById('generate-button');
+            const careerInput = document.getElementById('career-input').value.trim();
+            // Enable button only if both image is uploaded and career is entered
+            button.disabled = !(uploadedBase64Image && careerInput);
+        });
+
+        // --- API & Generation Logic ---
+
+        const API_KEY = ""; // Canvas will provide this
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${API_KEY}`;
+        const MODEL_NAME = "gemini-2.5-flash-image-preview"; // For reference
+
+        /**
+         * Implements exponential backoff for API calls.
+         * @param {function} fn - The function to retry (must return a promise).
+         * @param {number} maxRetries - Maximum number of retries.
+         */
+        async function withExponentialBackoff(fn, maxRetries = 3) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    return await fn();
+                } catch (error) {
+                    if (i === maxRetries - 1) {
+                        throw error;
+                    }
+                    const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                    // Do not log retries as errors in the console as per instructions.
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+
+        window.generateImage = async function() {
+            const careerInput = document.getElementById('career-input').value.trim();
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const errorMessage = document.getElementById('error-message');
+            const statusArea = document.getElementById('status-area');
+            const generateButton = document.getElementById('generate-button');
+            const resultArea = document.getElementById('result-area');
+            const generatedImage = document.getElementById('generated-image');
+
+            if (!uploadedBase64Image || !careerInput) {
+                showMessage('輸入錯誤', '請確保您已上傳照片並輸入了職業描述。');
+                return;
+            }
+
+            // 1. 顯示載入中
+            statusArea.classList.remove('hidden');
+            loadingIndicator.classList.remove('hidden');
+            errorMessage.classList.add('hidden');
+            resultArea.classList.add('hidden');
+            generateButton.disabled = true;
+
+            const systemInstruction = `你是一位專業的 AI 圖像合成師。你的任務是將用戶提供的照片中人物的臉部和外觀特徵，精確地合成到他們描述的職業和場景中。
+            請確保：
+            1. 保留照片中人物的臉部相似度。
+            2. 將人物的服裝和背景替換成用戶描述的職業場景。
+            3. 輸出照片應具有高品質、專業攝影棚或真實環境的質感。
+            4. 提示文字（Prompt）已包含所有中文細節，您無需額外翻譯或改寫。`;
+
+            // Constructing a detailed prompt for image editing/inpainting
+            const userPrompt = `將照片中的人物轉換為一個逼真的專業形象。保留人物的臉部特徵和樣貌，將其服裝和環境替換成：${careerInput}。生成一張高品質、攝影棚級別的圖像。`;
+
+
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: userPrompt },
+                        {
+                            inlineData: {
+                                mimeType: mimeType,
+                                data: uploadedBase64Image
+                            }
+                        }
+                    ]
+                }],
+                generationConfig: {
+                    responseModalities: ['IMAGE']
+                },
+                systemInstruction: {
+                    parts: [{ text: systemInstruction }]
+                }
+            };
+
+            try {
+                const response = await withExponentialBackoff(async () => {
+                    return await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                });
+
+                const result = await response.json();
+
+                const base64Data = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+
+                if (!base64Data) {
+                    const errorDetail = result.error ? result.error.message : '未收到有效的圖像數據。請嘗試使用更清晰的正面照片或更詳細的職業描述。';
+                    throw new Error(errorDetail);
+                }
+
+                const imageUrl = `data:image/png;base64,${base64Data}`;
+
+                // 2. 顯示結果
+                generatedImage.src = imageUrl;
+                resultArea.classList.remove('hidden');
+                loadingIndicator.classList.add('hidden');
+                statusArea.classList.add('hidden');
+
+            } catch (error) {
+                // 3. 顯示錯誤
+                console.error("API Error:", error);
+                errorMessage.textContent = `生成失敗: ${error.message}`;
+                errorMessage.classList.remove('hidden');
+                loadingIndicator.classList.add('hidden');
+            } finally {
+                // 4. 重新啟用按鈕
+                generateButton.disabled = !(uploadedBase64Image && careerInput);
+            }
+        }
+
+        window.copyToClipboard = function(text) {
+            // Using document.execCommand('copy') as navigator.clipboard might be restricted in iframes
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed'; // Avoid scrolling to bottom
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showMessage('複製成功', '圖片 Base64 連結已複製到剪貼簿！');
+                } else {
+                    showMessage('複製失敗', '無法自動複製連結，請手動複製圖片。');
+                }
+            } catch (err) {
+                showMessage('複製失敗', '無法自動複製連結，請手動複製圖片。');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // Initialize Firebase app (even if not used, required by canvas environment)
+        if (Object.keys(firebaseConfig).length > 0) {
+             const app = initializeApp(firebaseConfig);
+        }
+
+    </script>
+</body>
+</html>
